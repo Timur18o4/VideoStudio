@@ -18,6 +18,24 @@ function updateTotals() {
   const fps=outputValues().fps;
   const frames=episode.shots.reduce((total,shot)=>total+Math.round((Number(shot.seconds)||0)*fps),0);
   $('episode-total').textContent=`${Number((frames/fps).toFixed(3))} Sekunden · ${episode.shots.length} Szenen`;
+  const output = outputValues();
+  $('format-summary').textContent = [output.aspect === 'auto' ? 'Automatisch' : output.aspect,
+    output.resolution + 'p', fps + ' fps', output.container.toUpperCase()].join(' · ');
+  const strip = $('cut-strip');
+  if (strip.childElementCount !== episode.shots.length) {
+    strip.replaceChildren();
+    episode.shots.forEach((shot,index) => {
+      const button = node('button','cut-marker',String(index + 1));
+      button.type = 'button';
+      button.setAttribute('aria-label', 'Aufnahme ' + (index + 1) + ' bearbeiten');
+      button.onclick = () => {
+        const cards = $('scene-list').children;
+        Array.from(cards).forEach((card,i) => {card.open = i === index;});
+        cards[index]?.querySelector('summary')?.focus();
+      };
+      strip.append(button);
+    });
+  }
 }
 function options(select, records, empty, selected='') {
   select.replaceChildren(new Option(empty,''));
@@ -29,6 +47,14 @@ async function reloadLibrary() {
   options($('saved-episodes'),library.episodes,'Gespeicherte Episode wählen …',episode.id);
   options($('character-select'),library.characters,'Neuen Charakter anlegen …',$('character-select').value);
   options($('frame-clip'),library.clips,'Clip wählen …',$('frame-clip').value);
+  soundtrackOptions();
+}
+function soundtrackOptions() {
+  const select = $('episode-soundtrack'), id = episode.soundtrack || '';
+  options(select, library.clips, 'Ton der einzelnen Aufnahmen', id);
+  if (id && select.value !== id) {
+    select.add(new Option('Gespeicherte Tonquelle fehlt',id,true,true));
+  }
 }
 async function uploadImage(file) {
   if(!file || !/^image\/(jpeg|png|webp)$/.test(file.type) || file.size>12*1024*1024) throw new Error('Verwende JPG, PNG oder WebP mit höchstens 12 MB.');
@@ -46,7 +72,7 @@ function renderCards(openIndex=0) {
   episode.shots.forEach((shot,index)=>{
     const card=node('details','scene-card');card.open=index===openIndex;
     const summary=node('summary');const title=node('span');
-    const updateTitle=()=>{title.textContent=`Szene ${index+1} · ${shot.seconds} s · ${shot.kind==='clip'?'Vorhandener Clip':(shot.scene?.slice(0,55)||'Neue Aufnahme')}`;};
+    const updateTitle=()=>{title.textContent=`Szene ${index+1} · ${Number(shot.seconds.toFixed(3))} s · ${shot.kind==='clip'?'Vorhandener Clip':(shot.scene?.slice(0,55)||'Neue Aufnahme')}`;};
     updateTitle();summary.append(title);card.append(summary);
     const body=node('div','scene-body');card.append(body);
     const controls=node('div','scene-controls');
@@ -66,7 +92,8 @@ function renderCards(openIndex=0) {
       const audio=document.createElement('input');audio.type='checkbox';audio.checked=shot.audio!==false;audio.onchange=()=>{shot.audio=audio.checked;persistEpisode();};body.append(field('Originalton übernehmen',audio));
     } else {
       const character=document.createElement('select');options(character,library.characters,'Kein gespeicherter Charakter',shot.character);
-      character.onchange=()=>{shot.character=character.value;persistEpisode();renderCards(index);};body.append(field('Hauptcharakter · optional',character));
+      const references=node('details','scene-audio');references.append(node('summary',null,'Bildvorlagen & Charakter'));
+      character.onchange=()=>{shot.character=character.value;persistEpisode();renderCards(index);};references.append(field('Hauptcharakter · optional',character));
       const preview=node('div','scene-images');
       const characterRecord=library.characters.find(item=>item.id===shot.character);
       for(let number=0;number<2;number++) {
@@ -74,13 +101,17 @@ function renderCards(openIndex=0) {
         if(id) {const image=document.createElement('img');image.src=imageURL(id);image.alt=number?'Schlussbild':'Startbild';wrapper.append(image);}
         const input=document.createElement('input');input.type='file';input.accept='image/jpeg,image/png,image/webp';
         input.onchange=async()=>{if(!input.files[0])return;try {episodeError();input.disabled=true;const asset=await uploadImage(input.files[0]);shot.images=shot.images||[];if(number===1&&!shot.images[0]){if(characterRecord)shot.images[0]=characterRecord.image;else throw new Error('Wähle zuerst ein Startbild.');}shot.images[number]=asset.id;persistEpisode();renderCards(index);}catch(exc){episodeError(exc.message);input.disabled=false;}};
-        wrapper.append(field(number?'Schlussbild · optional':(characterRecord&&!shot.images?.[0]?'Startbild aus Charaktervorlage':'Startbild'),input));
+        wrapper.append(field(number?'Schlussbild · optional':(characterRecord&&!shot.images?.[0]?'Startbild aus Charaktervorlage':'Startbild · optional'),input));
         if(shot.images?.[number]) {const clear=node('button','quiet','Bild entfernen');clear.type='button';clear.onclick=()=>{if(number===0)shot.images=[];else shot.images.splice(1,1);persistEpisode();renderCards(index);};wrapper.append(clear);}
         preview.append(wrapper);
       }
-      body.append(preview);
+      references.append(preview);
       const scene=textInput(shot.scene,'Kamera, Handlung und Bewegung dieser Aufnahme …',4000,true);
       scene.oninput=()=>{shot.scene=scene.value;persistEpisode();updateTitle();};body.append(field('Regieanweisung',scene));
+      const style=textInput(shot.style,'Licht, Farben, Kamera und Schnitt …',1600,true);
+      style.oninput=()=>{shot.style=style.value;persistEpisode();};
+      body.append(field('Stilhinweise · optional',style));
+      body.append(references);
       const audio=node('details','scene-audio');audio.append(node('summary',null,'Sprache & Geräusche · optional'));
       for(const [key,label,limit] of [['speech','Gesprochener Text',8000],['sounds','Geräusche und Atmosphäre',600]]) {
         const input=textInput(shot[key],key==='speech'?'Nur Worte, die gesprochen werden sollen.':'Zum Beispiel: Wind, Schritte, knarrende Tür',limit,key==='speech');
@@ -99,6 +130,65 @@ function setMode(mode) {
   $('mode-single').setAttribute('aria-selected',String(mode!=='episode'));$('mode-episode').setAttribute('aria-selected',String(mode==='episode'));
   try{localStorage.setItem('video-studio-mode',mode);}catch(_){}
 }
+function loadBurgerEpisode() {
+  const hasDraft = episode.shots.some(shot => shot.scene || shot.style || shot.speech || shot.sounds ||
+    shot.images?.length || shot.character || shot.clip);
+  if (hasDraft && !window.confirm('Den aktuellen Episodenentwurf durch den Burger-Spot ersetzen?')) return;
+  const style = 'Hochglanz-Foodspot im roten Studio, kräftiges seitliches Streiflicht. ' +
+    'Ein Cheeseburger mit Sesambrötchen, Cheddar, Rindfleischpatty, Tomate und Salat vor einer roten Hohlkehle.';
+  const shots = [
+    ['Halbtotale frontal. Der ganze Burger schwebt über dem roten Tisch. Langsame Kamerafahrt auf die glänzende Kruste zu.', 'Leises Brutzeln und ein trockener Beat.'],
+    ['Seitliche Nahaufnahme. Die Zutaten lösen sich voneinander und schweben senkrecht übereinander. Die Kamera fährt zwischen den Schichten hindurch.', 'Kurzer Luftzug, rhythmische Schläge.'],
+    ['Extreme Makroaufnahme. Zwischen Patty und Brötchen dehnen sich goldene Cheddarfäden in Zeitlupe. Das Gegenlicht macht aufsteigenden Dampf sichtbar.', 'Nahes Brutzeln und ein kurzer gedämpfter Bass.'],
+    ['Frontal auf den Burger. Alle Zutaten fallen zusammen. Sesamkörner springen beim Aufprall hoch. Die Kamera hält auf dem fertigen Burger.', 'Tiefer Aufprall, dann klingt das Brutzeln aus.']
+  ];
+  episode = {title: 'Burger-Spot', shots: shots.map(([scene, sounds]) =>
+    ({...newShot(), scene, style, sounds, seconds: 3}))};
+  $('episode-title').value = episode.title;
+  $('episode-duration').value = 12;
+  $('saved-episodes').value = '';
+  soundtrackOptions();
+  persistEpisode();
+  renderCards();
+  episodeError();
+  $('episode-message').textContent = 'Vier Aufnahmen vorbereitet. Die Schnitte liegen bei 3, 6 und 9 Sekunden.';
+}
+$('burger-episode').addEventListener('click', loadBurgerEpisode);
+
+function replacePlan(recipe) {
+  const filled = episode.shots.some(s => s.scene || s.style || s.sounds || s.speech || s.character || s.clip || s.images?.length);
+  if (filled && !window.confirm('Aktuellen Schnittentwurf ersetzen? Gespeicherte Filme bleiben erhalten.')) return;
+  episode = recipe;
+  $('episode-title').value = episode.title;
+  $('saved-episodes').value = '';
+  setOutput(recipe.output);
+  $('episode-duration').value = Number(episode.shots.reduce((sum,s) => sum + s.seconds, 0).toFixed(3));
+  soundtrackOptions();
+  setMode('episode');
+  persistEpisode();
+  renderCards();
+  episodeError();
+  $('episode-message').textContent = 'Schnittplan bereit. Du kannst jede Aufnahme bearbeiten oder den Film erstellen.';
+}
+$('emberhouse-template').onclick = async () => {
+  try { replacePlan(await api('/api/emberhouse-template')); }
+  catch (exc) { setMode('episode'); episodeError(exc.message); }
+};
+$('episode-soundtrack').onchange = () => { episode.soundtrack = $('episode-soundtrack').value; persistEpisode(); };
+$('build-plan').onclick = () => {
+  const lines = $('shot-lines').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const output = outputValues(), duration = Number($('episode-duration').value);
+  const frames = Math.round(duration * output.fps);
+  if (!lines.length || lines.length > 200 || lines.some(s => s.length > 4000)) {
+    episodeError('Gib 1 bis 200 Aufnahmen mit jeweils höchstens 4000 Zeichen ein.'); return;
+  }
+  if (!Number.isSafeInteger(frames) || frames < lines.length) {
+    episodeError('Verlängere die Gesamtdauer auf mindestens ein Bild pro Aufnahme.'); return;
+  }
+  const shots = lines.map((scene,i) => ({...newShot(), scene, style: $('plan-style').value,
+    seconds: (Math.floor(frames / lines.length) + Number(i < frames % lines.length)) / output.fps}));
+  replacePlan({title: $('episode-title').value || 'Mein Film', output, shots, soundtrack:episode.soundtrack || ''});
+};
 async function episodeAction(render) {
   if(sending)return;
   sending=true;updateButton();window.episodes.updateState();episodeError();persistEpisode();
@@ -167,7 +257,7 @@ $('episode-distribute').onclick=()=>{
   episodeError();episode.shots.forEach((shot,index)=>shot.seconds=(Math.floor(frames/count)+(index<frames%count?1:0))/fps);persistEpisode();renderCards();
 };
 $('episode-save').onclick=()=>episodeAction(false);$('episode-generate').onclick=()=>episodeAction(true);
-$('episode-load').onclick=()=>{const saved=library.episodes.find(item=>item.id===$('saved-episodes').value);if(!saved)return;episode=structuredClone(saved);$('episode-title').value=episode.title;setOutput(episode.output);persistEpisode();renderCards();$('episode-message').textContent='Episode geladen. Bilder und Anweisungen können geändert werden.';};
+$('episode-load').onclick=()=>{const saved=library.episodes.find(item=>item.id===$('saved-episodes').value);if(!saved)return;episode=structuredClone(saved);$('episode-title').value=episode.title;setOutput(episode.output);soundtrackOptions();$('episode-duration').value=Number(episode.shots.reduce((n,s)=>n+s.seconds,0).toFixed(3));persistEpisode();renderCards();$('episode-message').textContent='Episode geladen. Bilder und Anweisungen können geändert werden.';};
 $('episode-new').onclick=()=>{delete episode.id;$('episode-title').value=episode.title+' · nächste Folge';persistEpisode();$('saved-episodes').value='';$('episode-message').textContent='Neue Folge mit denselben Charakteren und Szenenvorlagen. Jetzt Anweisungen und Bilder anpassen.';};
 $('character-select').onchange=selectCharacter;
 $('character-image').onchange=async event=>{try{const image=await uploadImage(event.target.files[0]);characterImage=image.id;showCharacterImage();}catch(exc){episodeError(exc.message);}};

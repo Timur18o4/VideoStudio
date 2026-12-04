@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.2.0
+
+- Lokale Regie erstellt aus der Filmidee einen bearbeitbaren Szenenplan mit automatischen Schnitten. Die Freigabe startet das Rendering.
+- Motivbilder, Stilbeispiele und Bewegungsvorlagen haben eigene Eingaben. Format, Bildrate und Auflösung sind einstellbar.
+- Der Modellstatus und laufende Aufträge sind im Webstudio sichtbar. Eine vorbereitete WanGP-Sitzung wird für weitere Aufträge wiederverwendet.
+- Neuer Windows-Installer Webstudio.exe und optionaler Hintergrundstart bei der Benutzeranmeldung.
+
 ## 0.2.3-preview
 
 - Behebt `ImportError: Module use of python312.dll conflicts with this version of Python` beim Start des Vorschau-Workers aus der Windows-EXE.

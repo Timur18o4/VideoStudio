@@ -1,0 +1,13 @@
+{
+  "scene": "11s 9:16 polierter CG-Burger-Werbespot für eine fiktive Marke, EMBERHOUSE. 14 sehr schnelle Schnitte (0,1-1,5s) mit Fly-Through-Kamerabewegungen, Makro-Nahaufnahmen, geringer Tiefenschärfe, warmem Bernstein und feurig orangefarbenem Gegenlicht, glänzendem geschmolzenem Käse, Glutfunken und Rauch. Held: ein Double Smash Cheeseburger (Sesam-Brioche-Brötchen, karamellisierte Zwiebeln, zwei angebratene Patties mit tropfendem Cheddar, Tomate, Salat, Sauce) und eine matte schwarze Clamshell-Box mit einem kupfer-goldenen Flammenlogo. Beats: Zutaten-Explosion, Patty-Okklusions-Wipe, schwebende Sesamsamen, Burger in einem Käse-und-Glut-Wirbel, Brötchen-Makro mit Dampf, Sauce-Guss, Box-Logo-Nahaufnahme, halbierter Querschnitt mit Käsekronen-Spritzer, Top-Down-Feuerring, dann eine Hero-Aufnahme auf schwarz-goldenem Marmor mit der Box dahinter. Keine Menschen, kein Text auf dem Bildschirm. Cinematische Taiko-Trailer-Musik mit Käse-, Brutzel- und Feuer-Soundeffekten.",
+  "direct_prompt": true,
+  "has_start_image": false,
+  "images": [],
+  "seconds": 11,
+  "output": {
+    "aspect": "9:16",
+    "resolution": 720,
+    "fps": 24,
+    "container": "mp4"
+  }
+}

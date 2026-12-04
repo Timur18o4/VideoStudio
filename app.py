@@ -48,6 +48,33 @@ def normalize_image(value, destination):
         raise ValueError("Das Bild konnte nicht gelesen werden. Verwende JPG, PNG oder WebP.") from exc
 
 
+AUTOSTART_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+AUTOSTART_NAME = "VideoStudio.Webstudio"
+AUTOSTART_COMMAND = r'"E:\Scripte\VideoStudio\Webstudio.exe" --background'
+
+def autostart(enabled=None):
+    if os.name != 'nt':
+        return None
+    import winreg
+    if enabled is not None and type(enabled) is not bool:
+        raise ValueError('Ungültige Autostart-Einstellung.')
+    try:
+        if enabled is True:
+            with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER,AUTOSTART_KEY,0,winreg.KEY_SET_VALUE) as key:
+                winreg.SetValueEx(key,AUTOSTART_NAME,0,winreg.REG_SZ,AUTOSTART_COMMAND)
+        elif enabled is False:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,AUTOSTART_KEY,0,winreg.KEY_SET_VALUE) as key:
+                winreg.DeleteValue(key,AUTOSTART_NAME)
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,AUTOSTART_KEY) as key:
+            return winreg.QueryValueEx(key,AUTOSTART_NAME)[0]==AUTOSTART_COMMAND
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        if enabled is None:
+            return None
+        raise ValueError('Windows konnte den Autostart-Eintrag nicht ändern: '+str(exc)) from exc
+
+
 class Studio:
     def __init__(self, data, engine=None):
         self.data = data.resolve()
@@ -63,6 +90,8 @@ class Studio:
         self.runner = Runner(self.engine, self.data, self.manifest)
         from episodes import Library
         self.library = Library(self)
+        from director import Director
+        self.director = Director(self)
         self.token = secrets.token_urlsafe(32)
         self.setup_lock = threading.Lock()
         self.setup = None
@@ -75,7 +104,7 @@ class Studio:
     def state(self):
         missing = check_engine(self.engine, self.manifest)
         return {"version": VERSION, "ready": not missing, "job": self.runner.snapshot(), "setup": self.setup,
-                "update": {**self.updater.state, "enabled":self.updater.enabled},
+                "autostart":autostart(),"production":getattr(self,'production',None),"planning":self.director.status,"update": {**self.updater.state, "enabled":self.updater.enabled},
                 "download_gb": round(sum(i["size"] for i in self.manifest["models"]) / 1e9, 1)}
 
     def prompt_inputs(self, values, require_scene=True):
@@ -86,12 +115,18 @@ class Studio:
             raise ValueError("Bitte überprüfe die Texteingaben.")
         if require_scene and not scene.strip():
             raise ValueError("Beschreibe zuerst, was im Video passieren soll.")
-        if len(scene) > 4000 or len(speech) > 8000 or len(sounds) > 600:
+        if len(scene) > 11000 or len(speech) > 8000 or len(sounds) > 600:
             raise ValueError("Die Beschreibung ist zu lang. Kürze sie bitte etwas.")
         direct_prompt = values.get("direct_prompt", True)
         if type(direct_prompt) is not bool:
             raise ValueError("Die Einstellung für die direkte Beschreibung ist ungültig.")
         return scene, speech, sounds, direct_prompt
+
+    def style_input(self, values):
+        style = values.get("style", "")
+        if not isinstance(style, str) or len(style) > 1600:
+            raise ValueError("Stilhinweise dürfen höchstens 1600 Zeichen enthalten.")
+        return style
 
     def preview_prompt(self, values):
         from engine import compose_prompt
@@ -99,7 +134,11 @@ class Studio:
         has_end = values.get("has_end_image", False)
         if type(has_end) is not bool:
             raise ValueError("Die Einstellung für das Schlussbild ist ungültig.")
-        return {"prompt":compose_prompt(scene, speech, sounds, direct_prompt, has_end)}
+        has_start = values.get("has_start_image", True)
+        if type(has_start) is not bool:
+            raise ValueError("Die Einstellung für das Startbild ist ungültig.")
+        return {"prompt": compose_prompt(scene, speech, sounds, direct_prompt, has_end,
+                                         style=self.style_input(values), has_start_image=has_start)}
 
     def create(self, values):
         from engine import build_settings
@@ -107,9 +146,10 @@ class Studio:
         from PIL import Image
         scene, speech, sounds, direct_prompt = self.prompt_inputs(values)
         options = export_options(values.get('output'))
-        images = values.get("images")
-        if not isinstance(images, list) or not 1 <= len(images) <= 2:
-            raise ValueError("Lade ein oder zwei Bilder hoch.")
+        images = values.get("images", [])
+        if not isinstance(images, list) or len(images) > 2:
+            raise ValueError("Du kannst bis zu zwei Bilder verwenden.")
+        style = self.style_input(values)
         seconds = values.get("seconds", 8)
         if type(seconds) is not int or seconds < 1 or seconds > (2**53 - 9) // options['fps']:
             raise ValueError("Gib eine positive ganze Zahl für die Videolänge in Sekunden ein.")
@@ -128,28 +168,41 @@ class Studio:
                 path = directory / f"bild-{index + 1}.jpg"
                 normalize_image(value, path)
                 paths.append(path)
-            with Image.open(paths[0]) as image:
-                profile = resolve_profile(options, image.size)
+            size = (16, 9)
+            if paths:
+                with Image.open(paths[0]) as image:
+                    size = image.size
+            profile = resolve_profile(options, size)
             for path in paths:
                 prepare_reference(path, path, profile)
-            settings = build_settings(scene, speech, sounds, paths, seconds, secrets.randbelow(2**31), direct_prompt, profile)
+            settings = build_settings(scene, speech, sounds, paths, seconds, secrets.randbelow(2**31), direct_prompt, profile, style=style)
+            if getattr(self.runner,'resident',None) is not None:
+                if self.production['state']!='ready': raise ValueError(self.production['message'])
+                from production import MODEL_ID
+                settings['model_type']=MODEL_ID
             atomic_json(directory / 'export.json', profile)
-            atomic_json(directory / "eingaben.json", {"scene": scene, "speech": speech, "sounds": sounds, "seconds": seconds, "direct_prompt":direct_prompt, 'output': options})
-            return self.runner.start(job_id, settings, bool(speech.strip() or sounds.strip()))
+            atomic_json(directory / "eingaben.json", {"scene": scene, "speech": speech, "sounds": sounds, "style": style,
+                                                      "seconds": seconds, "direct_prompt": direct_prompt, "output": options})
+            return self.runner.start(job_id, settings, not paths or bool(speech.strip() or sounds.strip()))
 
-    def create_episode(self, values):
+    def create_episode(self, values, *, job_id=None, direction=None):
+        if hasattr(self,'production') and self.production['state']!='ready':
+            raise ValueError('Das Videomodell ist noch nicht bereit. '+self.production['message'])
         recipe = self.library.recipe(values)
         with self.setup_lock, self.runner.lock:
             if self.runner.busy or self.updating or (self.setup and self.setup.get('state') == 'running'):
                 raise ValueError('Warte auf die laufende Erstellung, Einrichtung oder Aktualisierung.')
             if any(shot['kind'] == 'generate' for shot in recipe['shots']) and check_engine(self.engine, self.manifest):
                 raise ValueError('Richte zuerst die Video-KI ein.')
-            job_id = time.strftime('%Y%m%d-%H%M%S-') + secrets.token_hex(4)
+            job_id = job_id or time.strftime('%Y%m%d-%H%M%S-') + secrets.token_hex(4)
             directory = self.data / 'jobs' / job_id
             directory.mkdir()
+            if direction is not None:
+                atomic_json(directory / 'regie.json', direction)
             atomic_json(directory / 'episode.json', recipe)
             profile, plan = self.library.plan(recipe, directory)
-            return self.runner.start_plan(job_id, profile, plan, recipe['title'])
+            soundtrack = self.library.clip_path(recipe['soundtrack']) if recipe.get('soundtrack') else None
+            return self.runner.start_plan(job_id, profile, plan, recipe['title'], soundtrack=soundtrack)
 
     def begin_setup(self):
         from setup_engine import install
@@ -168,6 +221,9 @@ class Studio:
                 try:
                     install(self.engine, self.data, self.manifest, update)
                     self.setup = {"state": "done", "message": "Die KI ist bereit.", "progress": 100}
+                    if getattr(self,'uses_production',False):
+                        from production import start_production
+                        start_production(self)
                 except Exception as exc:
                     import traceback
                     (self.data / "einrichtung.log").write_text(traceback.format_exc(), encoding="utf-8")
@@ -203,7 +259,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https:; media-src 'self' blob: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         for key, value in (extra or {}).items():
             self.send_header(key, value)
         self.end_headers()
@@ -218,9 +274,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond({"error": "Zugriff verweigert."}, 403)
         path = urlsplit(self.path).path
         if path == "/api/health":
-            return self.respond({"version": VERSION, "update_token": self.studio.update_token})
+            return self.respond({"version": VERSION, "update_token": self.studio.update_token, "webstudio": True, "director": True, "model_sets": True, "planning_status": True, "output_settings": True, "resident_renderer": True})
+        if path == "/api/emberhouse-template":
+            if not self.authenticated():
+                return self.respond({"error": "Bitte lade die Seite neu."}, 403)
+            recipe = json.loads((RESOURCES / "web" / "emberhouse.json").read_text(encoding="utf-8"))
+            receipt = self.studio.data / "emberhouse-auftrag.json"
+            if receipt.is_file():
+                try:
+                    job = json.loads(receipt.read_text(encoding="utf-8"))["job"]
+                    self.studio.library.clip_path(job)
+                    recipe["soundtrack"] = job
+                except (KeyError, OSError, ValueError):
+                    pass
+            return self.respond(recipe)
         if path == "/api/session":
             return self.respond({"token": self.studio.token})
+        if path == '/api/regie/modelle':
+            if not self.authenticated():
+                return self.respond({'error':'Zugriff verweigert.'},403)
+            return self.respond(self.studio.director.image_sets())
+        if path == '/api/regie/voices':
+            if not self.authenticated(): return self.respond({'error':'Zugriff verweigert.'},403)
+            return self.respond(self.studio.library.records('voices'))
         if path == "/api/state":
             if not self.authenticated():
                 return self.respond({"error": "Bitte lade die Seite neu."}, 403)
@@ -232,12 +308,11 @@ class Handler(BaseHTTPRequestHandler):
             for file in sorted((self.studio.data / "jobs").glob("*/status.json"), reverse=True):
                 try:
                     status = json.loads(file.read_text(encoding="utf-8"))
-                    if status["state"] == "done" and (file.parent / "video.mp4").is_file():
-                        result.append(status)
+                    if status["state"] == "done" and any((file.parent / name).is_file() for name in ("video.mp4", "video.webm")):
+                        status["favorite"] = (file.parent / "favorit").is_file()
+                        result.append({k: status[k] for k in ("id","title","state","created","seconds","video","output","favorite") if k in status})
                 except (OSError, ValueError, KeyError):
                     continue
-                if len(result) == 12:
-                    break
             return self.respond(result)
         if path == '/api/library':
             if not self.authenticated():
@@ -246,11 +321,16 @@ class Handler(BaseHTTPRequestHandler):
                                  'episodes': self.studio.library.records('episodes'), 'clips': self.studio.library.clips()})
         media = re.fullmatch(r"/media/(\d{8}-\d{6}-[0-9a-f]{8})/((?:shots/[0-9]{3}/)?(?:video\.(?:mp4|webm)|bild-[12]\.jpg|live-preview\.jpg))", path)
         if media:
+            if media[2] == 'video.mp4':
+                finished = self.studio.data.parent / 'Ergebnisse' / media[1] / 'EMBERHOUSE-14-Schnitte.mp4'
+                if finished.is_file():
+                    return self.send_file(finished, download='download' in urlsplit(self.path).query)
             return self.send_file(self.studio.data / "jobs" / media[1] / media[2], download="download" in urlsplit(self.path).query)
         library = re.fullmatch(r'/library/(images|clips)/([0-9a-f]{32})\.(jpg|mp4)', path)
         if library and (library[1], library[3]) in (('images', 'jpg'), ('clips', 'mp4')):
             return self.send_file(self.studio.data / library[1] / (library[2]+'.'+library[3]))
-        static = {"/": "index.html", "/app.js": "app.js", '/episodes.js': 'episodes.js', "/style.css": "style.css", "/favicon.svg": "favicon.svg"}
+        static = {"/": "regie.html", "/regie.js": "regie.js", "/regie.css": "regie.css", "/favicon.svg": "favicon.svg"}
+        static['/emberhouse.jpg'] = 'emberhouse.jpg'
         if path in static:
             return self.send_file(RESOURCES / "web" / static[path])
         return self.respond({"error": "Nicht gefunden."}, 404)
@@ -279,8 +359,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             code = 206
             extra["Content-Range"] = f"bytes {start}-{end}/{size}"
-        self.send_headers(code, mimetypes.guess_type(file.name)[0] or "application/octet-stream", end - start + 1, extra)
         try:
+            self.send_headers(code, mimetypes.guess_type(file.name)[0] or "application/octet-stream", end - start + 1, extra)
             with file.open("rb") as stream:
                 stream.seek(start)
                 left = end - start + 1
@@ -290,8 +370,8 @@ class Handler(BaseHTTPRequestHandler):
                         break
                     self.wfile.write(block)
                     left -= len(block)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            self.close_connection = True
 
     def do_POST(self):
         if not self.authenticated():
@@ -309,6 +389,44 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(values, dict):
                 raise ValueError("Ungültige Eingaben.")
             path = urlsplit(self.path).path
+            if path == '/api/regie/voices':
+                return self.respond(self.studio.library.voice(values))
+            if path == '/api/regie/prepare':
+                from production import start_production
+                start_production(self.studio)
+                return self.respond({'ok':True})
+            if path == '/api/autostart':
+                if type(values.get('enabled')) is not bool:
+                    raise ValueError('Ungültige Autostart-Einstellung.')
+                return self.respond({'enabled':autostart(values['enabled'])})
+            if path == '/api/regie/plan':
+                return self.respond(self.studio.director.plan(values))
+            if path == '/api/regie/modelle':
+                return self.respond(self.studio.director.save_set(values))
+            if path == '/api/history/details':
+                job = values.get('job')
+                folder = self.studio.director.film_folder(job)
+                status = json.loads((folder / 'status.json').read_text(encoding='utf-8'))
+                settings = [json.loads(path.read_text(encoding='utf-8')) for path in
+                            sorted(folder.glob('shots/*/settings.json'))]
+                return self.respond({'direction': self.studio.director.film_direction(job),
+                                     'settings': settings, 'prompt': status.get('submitted_prompt')})
+            if path == '/api/history/variation':
+                return self.respond(self.studio.director.variation(values.get('job')))
+            if path == '/api/history/favorite':
+                marker = self.studio.director.film_folder(values.get('job')) / 'favorit'
+                enabled = values.get('enabled')
+                if type(enabled) is not bool:
+                    raise ValueError('Ungültige Favoritenauswahl.')
+                if enabled:
+                    marker.touch()
+                else:
+                    marker.unlink(missing_ok=True)
+                return self.respond({'favorite': enabled})
+            if path == '/api/regie/open':
+                return self.respond(self.studio.director.read(values.get('id')))
+            if path == '/api/regie/confirm':
+                return self.respond(self.studio.director.confirm(values), 202)
             if path == "/api/generate":
                 return self.respond(self.studio.create(values), 202)
             if path == "/api/preview-prompt":
@@ -345,6 +463,8 @@ class Handler(BaseHTTPRequestHandler):
                 if os.name == "nt":
                     subprocess.Popen(["notepad.exe", str(log)], creationflags=CREATE_FLAGS)
             elif path == "/api/quit":
+                if self.studio.director.lock.locked():
+                    raise ValueError("Die Regieassistenz arbeitet noch. Bitte kurz warten.")
                 if self.studio.setup and self.studio.setup.get("state") == "running":
                     raise ValueError("Die Einrichtung läuft. Warte bitte, bis sie fertig ist.")
                 job = self.studio.runner.snapshot()
@@ -387,12 +507,31 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond({'error': str(exc)}, 400)
 
 
+def open_interface(url, firefox=False):
+    if not firefox:
+        webbrowser.open(url)
+        return
+    import shutil
+    candidates = [shutil.which("firefox")]
+    for location in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        if os.environ.get(location):
+            candidates.append(Path(os.environ[location]) / "Mozilla Firefox" / "firefox.exe")
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            subprocess.Popen([str(candidate), "-new-tab", url])
+            return
+    print(f"Bitte in Firefox öffnen: {url}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", type=Path, default=Path(os.environ.get("LOCALAPPDATA", Path.home())) / "VideoStudioEinfach")
     parser.add_argument("--engine", type=Path)
     parser.add_argument("--port", type=int, default=7880)
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--firefox", action="store_true", help="Oberfläche in Firefox öffnen")
+    parser.add_argument("--webstudio", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--emberhouse", action="store_true", help="KI einrichten und den EMBERHOUSE-Testfilm rendern")
     parser.add_argument("--apply-update", type=Path)
     parser.add_argument("--skip-update-once", action="store_true")
     parser.add_argument("--update-token", default="")
@@ -421,14 +560,35 @@ def main():
             try:
                 msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError:
+                if args.no_browser and args.webstudio and not args.emberhouse:
+                    return
+                if args.emberhouse:
+                    parser.exit(1, "VideoStudio ist bereits geöffnet. Bitte dort 'Programm beenden' wählen und den Filmstarter erneut öffnen.\n")
                 address_file = args.data / "adresse.json"
                 if address_file.exists() and not args.no_browser:
                     address = json.loads(address_file.read_text())["url"]
                     if re.fullmatch(r"http://127\.0\.0\.1:\d+/", address):
-                        webbrowser.open(address)
+                        if args.webstudio:
+                            import urllib.request
+                            try:
+                                with urllib.request.urlopen(address + "api/health", timeout=2) as reply:
+                                    matches = json.load(reply).get("resident_renderer")
+                            except (OSError, ValueError):
+                                matches = False
+                            if not matches:
+                                parser.exit(1, "Das bisherige Studio oder ein Filmstarter ist aktiv. Bitte den laufenden Auftrag abschließen und die bisherige Oberfläche über 'Programm beenden' schließen.\n")
+                        open_interface(address, args.firefox)
+                        return
+                if args.webstudio:
+                    parser.exit(1, "Ein lokaler VideoStudio-Prozess ist aktiv. Bitte den aktuellen Auftrag abschließen.\n")
                 return
         studio = Studio(args.data, args.engine)
+        if args.emberhouse:
+            from emberhouse import run
+            run(studio)
+            return
         studio.update_token = args.update_token
+        studio.uses_production=args.webstudio
         ports = [args.port] * 40 if args.update_token else range(args.port, args.port + 20)
         for port in ports:
             try:
@@ -450,12 +610,16 @@ def main():
                 raise ValueError("Ungültige Neustartprüfung.")
             atomic_json(studio.data / "updates" / f"health-{args.update_token}.json", {"version": VERSION, "token": args.update_token, "port":server.server_port})
         if not args.no_browser:
-            webbrowser.open(url)
+            open_interface(url, args.firefox)
         try:
+            if args.webstudio and not check_engine(studio.engine,studio.manifest):
+                from production import start_production
+                start_production(studio)
             studio.updater.start(skip_initial=args.skip_update_once)
             server.serve_forever(poll_interval=0.3)
         finally:
             studio.updater.shutdown.set()
+            if getattr(studio.runner,'resident',None): studio.runner.resident.close()
             server.server_close()
 
 

@@ -62,15 +62,32 @@ function encode(file) {
   });
 }
 function saveDraft() {
-  const values = Object.fromEntries(["scene", "speech", "sounds", "seconds"].map(id => [id, $(id).value]));
+  const values = Object.fromEntries(["scene", "style", "speech", "sounds", "seconds", "clip-source"].map(id => [id, $(id).value]));
   values.direct_prompt = $('direct-prompt').checked;
   try { localStorage.setItem("video-studio-draft", JSON.stringify(values)); } catch (_) { /* Editing works without browser storage. */ }
 }
 function restoreDraft() {
-  try { const draft = JSON.parse(localStorage.getItem("video-studio-draft") || "{}"); for (const id of ["scene", "speech", "sounds", "seconds"]) if (typeof draft[id] === "string") $(id).value = draft[id]; } catch (_) {}
+  try { const draft = JSON.parse(localStorage.getItem("video-studio-draft") || "{}"); for (const id of ["scene", "style", "speech", "sounds", "seconds", "clip-source"]) if (typeof draft[id] === "string") $(id).value = draft[id]; } catch (_) {}
   try { const draft = JSON.parse(localStorage.getItem('video-studio-draft') || '{}'); if (typeof draft.direct_prompt === 'boolean') $('direct-prompt').checked = draft.direct_prompt; } catch (_) {}
 }
-function promptValues() { return {scene:$('scene').value,speech:$('speech').value,sounds:$('sounds').value,direct_prompt:$('direct-prompt').checked,has_end_image:!!images[1]}; }
+function textOnly() { return $('clip-source').value === 'text'; }
+function updateSource() {
+  $('pictures-panel').hidden = textOnly();
+  schedulePreview();
+}
+$('clip-source').addEventListener('change', () => { updateSource(); saveDraft(); });
+$('burger-example').addEventListener('click', () => {
+  $('clip-source').value = 'text';
+  $('scene').value = '0–3 s: Ein Cheeseburger schwebt vor rotem Hintergrund. 3–6 s: Brötchen, Salat, Tomate, Patty und Cheddar trennen sich in der Schwerelosigkeit. 6–9 s: Makroaufnahme, zwischen den Schichten ziehen sich goldene Käsefäden in Zeitlupe. 9–12 s: Alle Schichten krachen auf dem Beat wieder zusammen. Die Kamera hält auf dem fertigen Burger.';
+  $('style').value = 'Hochglanz-Foodspot im roten Studio. Hartes Seitenlicht betont die Kruste. Makroobjektiv, geringe Schärfentiefe, schnelle harte Schnitte auf den Beat.';
+  $('speech').value = '';
+  $('sounds').value = 'Nahes Brutzeln, kurzer Luftzug beim Auseinanderfliegen, trockener Beat, tiefer Aufprall beim Zusammensetzen. Keine Stimme.';
+  $('seconds').value = '12';
+  $('direct-prompt').checked = true;
+  updateSource();
+  saveDraft();
+});
+function promptValues() { return {style:$('style').value,has_start_image:!textOnly() && !!images[0],scene:$('scene').value,speech:$('speech').value,sounds:$('sounds').value,direct_prompt:$('direct-prompt').checked,has_end_image:!textOnly() && !!images[1]}; }
 function schedulePreview() {
   const sequence = ++previewSequence;
   clearTimeout(previewTimer);
@@ -160,14 +177,14 @@ for (const [index, key] of [[0,"start"],[1,"end"]]) {
   zone.addEventListener("dragleave", () => zone.classList.remove("dragging"));
   zone.addEventListener("drop", event => {event.preventDefault(); zone.classList.remove("dragging"); if (event.dataTransfer.files.length) setPicture(index, event.dataTransfer.files[0]);});
 }
-for (const id of ["scene","speech","sounds","seconds"]) $(id).addEventListener("input", () => {saveDraft(); schedulePreview();});
+for (const id of ["scene","style","speech","sounds","seconds"]) $(id).addEventListener("input", () => {saveDraft(); schedulePreview();});
 $('direct-prompt').addEventListener('change',() => {saveDraft(); schedulePreview();});
 $("create-form").addEventListener("submit", async event => {
   event.preventDefault(); error("");
-  if (!images[0]) {error("Lade zuerst ein Startbild hoch."); $("image-start").focus(); return;}
+  if (!textOnly() && images[1] && !images[0]) {error("Ergänze ein Startbild oder entferne das Schlussbild."); $("image-start").focus(); return;}
   sending = true; updateButton(); saveDraft();
   try {
-    const values = {...promptValues(),seconds:Number($("seconds").value),images:await Promise.all(images.filter(Boolean).map(encode)),output:window.episodes?.outputValues()};
+    const values = {...promptValues(),seconds:Number($("seconds").value),images:textOnly() ? [] : await Promise.all(images.filter(Boolean).map(encode)),output:window.episodes?.outputValues()};
     await api("/api/generate", values); await refresh();
   } catch (exc) {error(exc.message);} finally {sending = false; updateButton();}
 });
@@ -181,7 +198,7 @@ $("quit").addEventListener("click", async () => {try {await api("/api/quit", {})
 async function init() {
   try {
     token = (await api("/api/session")).token;
-    restoreDraft(); db = await openDB();
+    restoreDraft(); updateSource(); db = await openDB();
     for (const index of [0,1]) {const file=await readPicture(index); if(file) await setPicture(index,file,false);}
     await refresh(); await loadHistory(); await window.episodes?.init(); setInterval(refresh, 1500);
   } catch(exc) {error("Das lokale Studio konnte nicht geladen werden. Starte es bitte erneut.");}

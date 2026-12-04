@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webstudio · Filmregie</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/regie.css"><script defer src="/regie.js"></script>
+</head><body>
+<header><div class="bar"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34">Webstudio</a>
+<span class="local">Lokale Filmregie</span><button class="link" id="quit">Beenden</button></div></header>
+<main>
+<section class="lead"><h1>Was für einen Film möchtest du?</h1><p>Beschreib ihn in deinen Worten. Die Regie plant die Szenen und entscheidet, ob und wann geschnitten wird.</p></section>
+<div class="desk">
+<section class="panel idea"><h2><label for="idea">Deine Filmidee</label></h2>
+<textarea id="idea" rows="6" maxlength="6000" placeholder="Ein Burger schwebt auseinander. Das soll wie eine hochwertige Werbung aussehen. Am Ende steht er auf dunklem Marmor."></textarea>
+<button id="example" class="link">Burger-Beispiel einsetzen</button>
+<fieldset class="video-settings"><legend>Videoeinstellungen</legend>
+<label>Bildformat<select id="aspect"><option value="auto" selected>Automatisch aus der Filmidee</option><option value="16:9">16:9 · Querformat</option><option value="9:16">9:16 · Hochformat</option><option value="1:1">1:1 · Quadrat</option><option>4:3</option><option>3:4</option><option>21:9</option></select></label>
+<label>Bildrate (FPS)<select id="fps"><option>16</option><option selected>24</option><option>25</option><option>30</option><option>48</option><option>50</option><option>60</option></select></label>
+<label>Auflösung<select id="resolution"><option value="480">480p</option><option selected value="720">720p</option><option value="1080">1080p</option></select></label>
+<label>Dateiformat<select id="container"><option selected value="mp4">MP4</option><option value="webm">WebM</option></select></label>
+</fieldset>
+<details class="references"><summary>Stimme und gesprochener Text</summary>
+<label for="voice">Stimme für Dialoge</label><select id="voice"><option value="">Stimme generieren lassen</option></select>
+<label for="voice-name">Neue Stimme benennen</label><input id="voice-name" maxlength="100" placeholder="Joi">
+<label for="voice-file">Sprachprobe speichern (WAV oder MP3)</label><input id="voice-file" type="file" accept=".wav,.mp3">
+<p class="hint">Wähle eine saubere Sprachprobe. Für die Stimmfarbe verwendet LTX die ersten rund fünf Sekunden.</p>
+<label for="dialogue">Genauer Wortlaut (optional)</label><textarea id="dialogue" rows="2" maxlength="2500"></textarea><p class="notice" id="voice-note"></p></details>
+<details class="references"><summary>Bewegung aus einem Video übernehmen</summary>
+<label for="motion-file">Bewegungsvorlage</label><input id="motion-file" type="file" accept="video/mp4,video/webm,video/quicktime">
+<p class="hint">Wähle zusätzlich unter Modelbilder ein Foto der Person. Die Pose kommt aus dem Clip. Weitere Einstellungen mit Modelbild setzen den Clip fort, kurze Vorlagen wiederholen sich.</p><span id="motion-name"></span> <button class="link" id="remove-motion" hidden>Vorlage entfernen</button></details>
+<details class="references"><summary>Modelbilder hinzufügen (optional)</summary>
+<label for="portraits">Fotos deines Models</label>
+<input id="portraits" type="file" multiple accept="image/jpeg,image/png,image/webp">
+<p class="hint">Bis zu acht Fotos. In jeder Aufnahme mit deinem Model dient ein Foto als Startbild. Eine kurze Bildbezeichnung wie „Profil“ hilft der Regie bei der Auswahl.</p>
+<div id="portrait-list"></div>
+<label for="model-set">Gespeichertes Bilderset verwenden</label><select id="model-set"><option value="">Bilderset wählen …</option></select>
+<div id="save-model" hidden><label for="model-name">Name für dieses Bilderset</label><input id="model-name" maxlength="100" placeholder="z. B. Holly am Bahnsteig"><button class="link" id="save-set">Als Bilderset speichern</button></div>
+<p id="portrait-status" role="status" class="notice"></p></details>
+<details class="references"><summary>Stilbeispiele mitgeben</summary>
+<p class="hint">Diese Beispiele steuern Licht, Farben und Bildsprache. Für dieselbe Person wähle Modelbilder, für dieselbe Aktion eine Bewegungsvorlage.</p>
+<label for="examples">Was gefällt dir an der Vorlage?</label><textarea id="examples" maxlength="2500" rows="3" placeholder="Wie in dieser Autowerbung: zuerst sieht man nur Details, erst ganz am Ende das ganze Produkt."></textarea>
+<label for="files">Bilder oder Videos</label><input id="files" type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime">
+<label for="url">Direkter Bild- oder Videolink</label><input id="url" type="url" placeholder="https://…"><p class="hint">Bis zu drei Beispiele. Für YouTube, Social-Media-Seiten oder geschützte Links bitte die Datei oder Screenshots auswählen.</p>
+<label id="vision-label" class="check" hidden><input id="allow-vision" type="checkbox">Fehlende Bildanalyse bei Bedarf einmalig laden (Gemma 3, ca. 3,4 GB).</label>
+<label id="reuse-label" class="check" hidden><input id="reuse" type="checkbox" checked>Stilmerkmale aus dem letzten Plan wiederverwenden</label>
+<p id="ref-status" class="hint" aria-live="polite"></p></details>
+<button id="plan" class="primary">Regieplan erstellen</button>
+<p class="notice" id="message" role="status"></p></section>
+<section class="panel" id="review"><h2>Dein Regieplan</h2>
+<div id="planning" hidden><strong id="phase" role="status"></strong><p id="phase-detail" class="hint"></p><progress id="phase-bar" max="100" aria-label="Fortschritt der aktuellen Aufgabe"></progress><button id="recover-plan" class="link" hidden>Fertigen Regieplan öffnen</button></div>
+<div id="empty" class="empty">Hier siehst du, wie dein Film beginnt, was passiert und wie er endet.</div>
+<div id="proposal" hidden><h3 id="title"></h3><div id="meta" class="meta"></div><p id="summary"></p><p id="reason" class="muted"></p><div id="ref-notes"></div>
+<ol id="shots"></ol>
+<details class="details"><summary>Was bekommt die Video-KI genau?</summary><div id="technical"></div></details>
+<label for="change">Möchtest du etwas ändern?</label><textarea id="change" maxlength="2500" rows="2" placeholder="Zum Beispiel: Der Anfang soll ruhiger sein. Zeig das Produkt am Ende länger."></textarea>
+<div class="actions"><button id="revise" class="secondary">Plan überarbeiten</button><button id="confirm" class="primary">Plan bestätigen &amp; Film erstellen</button></div>
+<p class="notice" id="plan-status" role="status"></p></div></section>
+</div>
+<section id="setup" class="panel render" hidden><h2>Video-KI einrichten</h2><p id="setup-message"></p><button class="secondary" id="setup-start">Video-KI einrichten</button></section>
+<section id="render" class="panel render" hidden><div class="heading"><h2 id="job-title">Dein Film</h2><button class="link" id="cancel" hidden>Erstellung abbrechen</button></div>
+<p id="render-signal" class="hint"></p>
+<p id="job-message" role="status"></p><progress id="progress" max="100" hidden></progress><img id="live" hidden alt="Zwischenbild der laufenden Erstellung">
+<video id="video" controls playsinline preload="metadata" hidden></video><a id="download" class="secondary" hidden download="Mein-Film.mp4">Film speichern</a><section id="film-details" hidden><h3>Anweisungen und Einstellungen</h3><div id="film-info"></div><button id="variation" class="secondary" hidden>Als Vorlage verwenden</button></section></section>
+<section class="history"><div class="heading"><h2>Bisherige Filme</h2><button class="link" id="folder">Filmordner öffnen</button></div><button id="current-film" class="secondary" hidden>Zur laufenden Erstellung</button><label><input id="favorites-only" type="checkbox"> Nur Favoriten anzeigen</label><p id="history-note" role="status"></p><div id="history"></div></section>
+<section class="history"><h2>Videomodell · WanGP</h2><p id="production-state"></p><button id="prepare-model" class="secondary" hidden>Modell vorbereiten</button></section>
+<section class="history"><h2>Windows-Autostart</h2><label><input id="autostart" type="checkbox" disabled> Bei der Windows-Anmeldung Webstudio im Hintergrund starten und das Videomodell vorladen</label><p class="notice" role="status" id="autostart-note"></p></section>
+</main></body></html>

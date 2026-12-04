@@ -1,3 +1,24 @@
+# VideoStudio 1.2 für Windows
+
+## Webstudio installieren oder aktualisieren
+
+1. Lade **Webstudio.exe** unter [GitHub Releases](https://github.com/Timur18o4/VideoStudio/releases) herunter. Beende bei einem Update zuerst den bisherigen Webstudio-Server.
+2. Doppelklicke die EXE. Sie installiert das Webstudio unter `E:\Scripte\VideoStudio` und öffnet Firefox. Für eine Neuinstallation brauchst du ein beschreibbares Laufwerk E:, Python 3.12 und Internet für den ersten Paketdownload.
+3. Richte im Webstudio die Video-KI ein. Die Modelle werden separat geladen. Für die lokale Regie wird Ollama benötigt, für die Videoverarbeitung FFmpeg und die unterstützte NVIDIA-GPU-Umgebung.
+4. Beschreibe deinen Film, füge bei Bedarf Motivbilder, Stilbeispiele oder eine Bewegungsvorlage hinzu und erstelle den Regieplan. Prüfe den Plan und bestätige ihn für das Rendering.
+
+Unter **Bisherige Filme** öffnet ein Klick das Video mit seiner Filmidee, dem Regieplan und den gespeicherten Rendereinstellungen. Markiere einen Film als Favoriten und schalte **Nur Favoriten anzeigen** ein, um ihn wiederzufinden. **Als Vorlage verwenden** öffnet eine eigenständige Kopie im Editor. Beschreibe deine Änderung, überarbeite den Plan und bestätige die neue Fassung. Bei älteren Filmen wird der zugehörige Regieplan geladen, sofern er noch vorhanden ist.
+
+**Windows-Autostart** lässt sich im Webstudio ein- und ausschalten. Bei aktivierter Option startet der Server nach der Anmeldung im Hintergrund. Zum Öffnen der Oberfläche starte die installierte Webstudio.exe.
+
+## EXE aus dem Quellcode bauen
+
+Führe unter Windows x64 mit Python 3.12 und dem .NET-Framework-C#-Compiler `python tools/build_webstudio.py` aus. Die ausführbare Datei liegt anschließend unter `dist/Webstudio.exe`.
+
+---
+
+## Dokumentation der vorherigen Version
+
 # Video Studio
 
 Ein Windows-Frontend für lokale KI-Videos mit WanGP und LTX-2.3: einzelne Clips oder Episoden mit mehreren Szenen, gespeicherten Charakterreferenzen, eigenen Bildern und optionaler Sprache und Geräuschen. Die Berechnung läuft auf dem eigenen PC.

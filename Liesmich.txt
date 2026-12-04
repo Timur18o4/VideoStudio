@@ -1,0 +1,28 @@
+VideoStudio für Windows · lokaler Prompt-Modus
+
+1. Das komplette ZIP in einen beliebigen Ordner entpacken.
+2. Installieren.cmd öffnen. Das Programm richtet seine Python-Umgebung unter
+   E:\Scripte\VideoStudio ein und öffnet die Oberfläche in Firefox.
+3. Beim ersten Start „KI einrichten“ wählen. Für eine neue Einrichtung rund
+   65 GB auf E: einplanen. Die Modellgewichte umfassen rund 36 GB. Die
+   eigentliche Berechnung läuft anschließend lokal auf der NVIDIA-Grafikkarte.
+4. Später über E:\Scripte\VideoStudio\VideoStudio.cmd starten. Zum Schließen
+   unten in der Oberfläche „Programm beenden“ verwenden.
+
+Für den Einzelclip „Nur Text“ wählen, Handlung und Stil beschreiben, Dauer
+einstellen und „Video erstellen“ anklicken. Ohne Bilder verwendet „Automatisch“
+das Format 16:9. Für TikTok lässt sich 9:16 auswählen. Im Textmodus enthält
+die Ausgabe den generierten Modellton. Sprache und Geräusche lassen sich
+getrennt beschreiben. Die Textvorschau zeigt die Eingabe für die KI.
+
+„Beispiel laden · Burger-Spot (12 s)“ befüllt einen Einzelclip.
+Für feste Schnittpunkte in „Episode & Charaktere“ die Burger-Vorlage laden.
+Sie erstellt vier Aufnahmen von je drei Sekunden mit demselben Stilhinweis.
+Die Szenen lassen sich einzeln bearbeiten. Bilddetails und Ton können
+zwischen den separat generierten Aufnahmen variieren.
+
+Stilhinweise sind Textvorgaben für Kamera, Licht, Farben und Schnitt.
+Importierte Clips können wie bisher als Ausschnitt oder Standbild dienen.
+Programm, Modelle und Projekte liegen unter E:\Scripte\VideoStudio.
+Modell und Laufzeit stammen aus den Lockdateien des VideoStudio-Projekts.
+Diese lokale Ausgabe verwendet WanGP und LTX-2.3. Es wird kein API-Key benötigt.

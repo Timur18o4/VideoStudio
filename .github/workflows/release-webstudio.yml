@@ -1,0 +1,22 @@
+name: Webstudio 1.2 veröffentlichen
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [version.py]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -c "from version import VERSION; assert VERSION == '1.2.0'"
+      - run: python tools/build_webstudio.py
+      - name: Windows-Installer veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v1.2.0 dist/Webstudio.exe --target $env:GITHUB_SHA --title "VideoStudio 1.2" --notes "Lokale Filmregie mit Referenzbildern und Bewegungsvorlagen, Renderstatus, optionalem Windows-Autostart und EXE-Installer. Installationsanleitung in der README."

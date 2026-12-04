@@ -23,10 +23,27 @@ _engine_launch_lock = threading.RLock()
 def atomic_json(path: Path, value):
     temporary = path.with_name(path.name + '.' + secrets.token_hex(4) + '.tmp')
     temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
-    temporary.replace(path)
+    try:
+        for attempt in range(8):
+            try:
+                temporary.replace(path)
+                return
+            except PermissionError:
+                if os.name != 'nt' or attempt == 7:
+                    raise
+                # Windows briefly locks the destination while another thread reads it.
+                time.sleep(0.015 * (attempt + 1))
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
-def compose_prompt(scene: str, speech: str, sounds: str, direct_prompt=True, has_end_image=False):
+def compose_prompt(scene: str, speech: str, sounds: str, direct_prompt=True, has_end_image=False,
+                   *, style="", has_start_image=True):
+    if style.strip():
+        scene += "\n\nVisual style, lighting and editing: " + style.strip()
+    if not has_start_image and not direct_prompt:
+        scene = "Cinematic footage with coherent motion.\n" + scene
+        direct_prompt = True
     if direct_prompt:
         # Keep the user's scene verbatim. Only explicitly completed audio fields
         # add text; there is no language model rewriting this description.
@@ -56,21 +73,25 @@ def compose_prompt(scene: str, speech: str, sounds: str, direct_prompt=True, has
     return prompt
 
 
-def build_settings(scene: str, speech: str, sounds: str, images: list[Path], seconds: int, seed: int, direct_prompt=True, profile=None):
-    from PIL import Image
-    with Image.open(images[0]) as image:
-        width, height = image.size
-    resolution = "512x896" if height > width * 1.15 else "896x512" if width > height * 1.15 else "640x640"
+def build_settings(scene: str, speech: str, sounds: str, images: list[Path], seconds: int, seed: int,
+                   direct_prompt=True, profile=None, *, style=""):
+    resolution = "896x512"
+    if images and not profile:
+        from PIL import Image
+        with Image.open(images[0]) as image:
+            width, height = image.size
+        resolution = "512x896" if height > width * 1.15 else "896x512" if width > height * 1.15 else "640x640"
     fps = profile['fps'] if profile else 24
     frames = round(seconds * fps)
     if profile:
         resolution = 'x'.join(str(max(32, round(profile[key] / 32) * 32)) for key in ('width', 'height'))
-    prompt = compose_prompt(scene, speech, sounds, direct_prompt, len(images) == 2)
+    prompt = compose_prompt(scene, speech, sounds, direct_prompt, len(images) == 2,
+                            style=style, has_start_image=bool(images))
     result = {
         "model_type": MODEL, "prompt": prompt, "resolution": resolution,
         "video_length": ((frames + 7) // 8) * 8 + 1, "num_inference_steps": 8,
-        "seed": seed, "prompt_enhancer": "", "image_prompt_type": "SE" if len(images) == 2 else "S",
-        "image_start": str(images[0].resolve()), "audio_prompt_type": "",
+        "seed": seed, "prompt_enhancer": "", "image_prompt_type": ("", "S", "SE")[len(images)],
+        "audio_prompt_type": "",
         "audio_guide": None,
         "repeat_generation": 1, "batch_size": 1,
         "multi_prompts_gen_type": "FG",
@@ -79,6 +100,8 @@ def build_settings(scene: str, speech: str, sounds: str, images: list[Path], sec
     }
     if profile:
         result['force_fps'] = str(fps)
+    if images:
+        result["image_start"] = str(images[0].resolve())
     if len(images) == 2:
         result["image_end"] = str(images[1].resolve())
     return result
@@ -116,9 +139,12 @@ def engine_command(engine, preview, arguments):
     return [str(engine_python(engine)), '-I', '-X', 'utf8', '-u', str(worker), str(engine), str(preview), *arguments]
 
 
-def popen_engine(command, engine):
+def popen_engine(command, engine, *, interactive=False):
     bundle = getattr(sys, '_MEIPASS', None)
     env = engine_environment(bundle=bundle)
+    if interactive:
+        # WanGP fetches optional pose and voice adapters on their first use.
+        env.pop('HF_HUB_OFFLINE',None)
     with _engine_launch_lock:
         kernel = None
         if os.name == 'nt' and getattr(sys, 'frozen', False):
@@ -135,7 +161,7 @@ def popen_engine(command, engine):
             if not kernel.SetDllDirectoryW(None):
                 raise ctypes.WinError(ctypes.get_last_error())
         try:
-            return subprocess.Popen(command, cwd=engine, env=env, stdin=subprocess.DEVNULL,
+            return subprocess.Popen(command, cwd=engine, env=env, stdin=subprocess.PIPE if interactive else subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=CREATE_FLAGS)
         finally:
             if kernel is not None:
@@ -230,7 +256,7 @@ class Runner:
                  'seconds': seconds, 'frames': round(seconds * profile['fps'])}]
         return self.start_plan(job_id, profile, plan)
 
-    def start_plan(self, job_id, profile, plan, title=None):
+    def start_plan(self, job_id, profile, plan, title=None, *, soundtrack=None):
         with self.lock:
             if self.busy:
                 raise ValueError("Ein Video wird bereits erstellt. Bitte warte oder brich es ab.")
@@ -251,7 +277,8 @@ class Runner:
                             "submitted_prompt": '\n\n'.join(f"Szene {i+1}:\n{shot['settings']['prompt']}" for i, shot in enumerate(plan) if shot.get('settings'))}
             self.update()
             self.busy = True
-            threading.Thread(target=self.run, args=(job, profile, plan), daemon=True).start()
+            kwargs = {'soundtrack': soundtrack} if soundtrack else {}
+            threading.Thread(target=self.run, args=(job, profile, plan), kwargs=kwargs, daemon=True).start()
             return self.snapshot()
 
     def cancelled(self):
@@ -264,7 +291,7 @@ class Runner:
             self.current['shots'][index].update(values)
             self.update()
 
-    def run(self, job, profile, plan):
+    def run(self, job, profile, plan, *, soundtrack=None):
         from media import binary, final_command, normalize_command
         try:
             audible = any(shot['audible'] for shot in plan)
@@ -273,11 +300,12 @@ class Runner:
                 with self.lock:
                     self.cancelled()
                     self.update(state='running', shot_index=index, progress=index / len(plan) * 95,
+                                shot_started=time.time(),render_detail='',render_step=None,render_total=None,last_signal=None,
                                 live_preview=None, message=f'Szene {index+1} von {len(plan)} wird vorbereitet …')
                 self.shot_update(index, state='running')
                 source = Path(shot['source']) if shot['kind'] == 'clip' else self.render_shot(folder)
                 self.cancelled()
-                self.update(message=f'Szene {index+1} von {len(plan)} wird gespeichert …')
+                self.update(message=f'Szene {index+1} von {len(plan)} wird gespeichert …',render_detail='',render_step=None,render_total=None,last_signal=time.time())
                 self.postprocess(normalize_command(self.engine, source, folder / 'video.mp4', profile,
                                  shot['frames'], audible, shot.get('start', 0), shot['audible']), job)
                 self.cancelled()
@@ -294,6 +322,18 @@ class Runner:
             command = [binary(self.engine, 'ffmpeg'), '-v', 'warning', '-nostdin', '-y', '-copyts', '-f', 'concat', '-safe', '1',
                        '-i', str(concat), '-c', 'copy', '-movflags', '+faststart', str(job / 'video.mp4')]
             self.postprocess(command, job)
+            if soundtrack:
+                self.update(message='Die durchgehende Tonspur wird angelegt …', progress=97)
+                duration = sum(shot['frames'] for shot in plan) / profile['fps']
+                fps = profile['fps']
+                mixed = job / 'vertonung.mp4'
+                self.postprocess([binary(self.engine, 'ffmpeg'), '-v', 'error', '-nostdin', '-y',
+                                  '-i', str(job / 'video.mp4'), '-i', str(soundtrack), '-map', '0:v:0',
+                                  '-map', '1:a:0', '-vf', f'settb=1/{fps},setpts=N', '-r', str(fps),
+                                  '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p',
+                                  '-af', 'aresample=48000,apad', '-c:a', 'aac', '-b:a', '192k',
+                                  '-t', str(duration), '-movflags', '+faststart', str(mixed)], job)
+                mixed.replace(job / 'video.mp4')
             container = profile['container']
             if container == 'webm':
                 self.update(message='WebM-Datei wird erstellt …', progress=98)
@@ -324,6 +364,8 @@ class Runner:
 
     def render_shot(self, folder):
         self.cancelled()
+        if getattr(self,'resident',None) is not None:
+            return self.resident.render(self,folder)
         command = engine_command(self.engine, folder / 'live-preview.jpg',
                                 ["--offline", "--profile", "4", "--no-mcp-webui", "--attention", "sdpa",
                                  "--process", str(folder / "settings.json"), "--output-dir", str(folder / "render")])
@@ -370,8 +412,27 @@ class Runner:
         if process.wait() != 0:
             raise RuntimeError("Das Video konnte nicht gespeichert werden. Details findest du unter Hilfe.")
 
+    def render_activity(self, label, step, total):
+        with self.lock:
+            if self.current['state']!='running':
+                return
+            now=time.time()
+            i=self.current.get('shot_index',0)
+            n=len(self.current.get('shots',[])) or 1
+            values=dict(message=f'Szene {i+1} von {n}',render_detail=str(label)[:350],
+                        render_step=step,render_total=total,last_signal=now)
+            if now-getattr(self,'last_activity_write',0)>=1 or (total and total==step):
+                self.update(**values)
+                self.last_activity_write=now
+            else:
+                self.current.update(values)
+
     def parse_progress(self, line):
         if "cancelling" == self.snapshot()["state"]:
+            return
+        phase=re.search(r'\[(\d+)/(\d+)\]\s+([^|\r\n]+)',line)
+        if phase:
+            self.render_activity(phase[3].strip(),int(phase[1]),int(phase[2]))
             return
         match = re.search(r"(\d+)%\|.*?\|\s*(\d+)/(\d+)", line)
         if match:

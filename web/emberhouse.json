@@ -1,0 +1,131 @@
+{
+  "title": "EMBERHOUSE · 14 Schnitte",
+  "output": {
+    "fps": 24,
+    "aspect": "9:16",
+    "resolution": 720,
+    "container": "mp4"
+  },
+  "shots": [
+    {
+      "kind": "generate",
+      "scene": "Side view of the burger suddenly exploding into suspended layers; the bun rises above the airborne patties.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.6666666666666666,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Camera flies forward through the opening between glossy cheddar and a floating tomato slice.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.5,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "A dark seared smash patty sweeps across the lens until its crust completely occludes the frame.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.6666666666666666,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Extreme macro of individual floating sesame seeds tumbling through a narrow shaft of amber light.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.4166666666666667,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Low-angle macro of two distinct sizzling patty edges, tiny droplets flashing against orange rim light.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.5833333333333334,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Orbiting view of the whole airborne burger in a spiral of glowing embers and ribbons of molten cheddar.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.8333333333333334,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Very close side view of the glossy sesame brioche crown, a wisp of steam rolls across the crust.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.7916666666666666,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "A thick ribbon of golden sauce pours from above onto the patty in macro. The source stays off camera.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.5833333333333334,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Camera races just above caramelized onions and molten cheddar, following the stream of sauce.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.625,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Macro on the matte black clamshell lid; a warm light sweeps across its solitary embossed copper flame icon. Plain unlettered packaging.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.5,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Front-on cross section as two freshly cut burger halves pull apart, exposing two seared patties and cheddar layers.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.75,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Low macro of melted cheddar splashing upward in a small liquid crown beside the burger cross section.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.7083333333333334,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Straight overhead view of the burger inside a complete ring of fire on dark stone. Sparks move clockwise.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 0.8333333333333334,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Low tracking shot over veins in black and gold marble towards the complete double cheeseburger. A matte black box sits behind it.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 1.0416666666666667,
+      "images": [],
+      "direct_prompt": true
+    },
+    {
+      "kind": "generate",
+      "scene": "Steady hero packshot. The complete double smash cheeseburger stands large and sharp in the foreground on black and gold marble. Behind it, out of focus, the closed matte black box carries only the copper flame icon. Hold this composition until the last frame.",
+      "style": "Premium photoreal CG food commercial. Black studio, amber key light, fiery orange backlight, fine floating embers, shallow depth of field, polished product photography. The same double smash cheeseburger throughout: sesame brioche, caramelized onions, two seared patties, dripping cheddar, tomato, lettuce and sauce. Packaging, when in view, is matte black with a single copper flame pictogram. All surfaces are free of writing. Product-only set.",
+      "seconds": 1.5,
+      "images": [],
+      "direct_prompt": true
+    }
+  ]
+}
